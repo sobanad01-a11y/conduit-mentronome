@@ -72,6 +72,10 @@
     deltaX: 0,
     deltaY: 0,
   }));
+  const surgeHazards = [
+    { id: 0, platformId: 1, offsetX: 0, width: 18, height: 48, cycleBeats: 4, phaseBeats: 0, warningBeat: 2, activeBeat: 3, activeDuration: 0.75, lastHitCycle: -1 },
+    { id: 1, platformId: 2, offsetX: 0, width: 18, height: 48, cycleBeats: 4, phaseBeats: 2, warningBeat: 2, activeBeat: 3, activeDuration: 0.75, lastHitCycle: -1 },
+  ];
   const movementKeys = { left: false, right: false };
 
   const state = {
@@ -237,6 +241,9 @@
     state.playerPlatformId = null;
     state.pendulumPhase = 0;
     state.spotlightAngle = -Math.PI / 2;
+    surgeHazards.forEach((hazard) => {
+      hazard.lastHitCycle = -1;
+    });
     platforms.forEach((platform) => {
       platform.x = platform.baseX;
       platform.y = platform.baseY;
@@ -456,6 +463,28 @@
       }
     }
 
+    if (isActive) {
+      const beatPosition = getMetronomeBeat();
+      for (const hazard of surgeHazards) {
+        const surge = getSurgeStatus(hazard, beatPosition);
+        if (surge.status !== "active" || hazard.lastHitCycle === surge.cycle) continue;
+
+        const platform = platforms.find((item) => item.id === hazard.platformId);
+        const hazardX = platform.x + hazard.offsetX;
+        const beamTop = platform.y - hazard.height;
+        const overlapsX = state.playerX + PLAYER_RADIUS > hazardX - hazard.width / 2 &&
+          state.playerX - PLAYER_RADIUS < hazardX + hazard.width / 2;
+        const overlapsY = state.playerY + PLAYER_RADIUS > beamTop &&
+          state.playerY - PLAYER_RADIUS < platform.y + 7;
+
+        if (overlapsX && overlapsY) {
+          hazard.lastHitCycle = surge.cycle;
+          registerMiss("SHOCK");
+          break;
+        }
+      }
+    }
+
     state.particles = state.particles.filter((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -507,6 +536,20 @@
     const from = Math.cos((Math.PI * 2 * step) / beatsPerCycle);
     const to = Math.cos((Math.PI * 2 * (step + 1)) / beatsPerCycle);
     return from + (to - from) * easedProgress;
+  }
+
+  function getSurgeStatus(hazard, beatPosition = getMetronomeBeat()) {
+    const hazardBeat = beatPosition + hazard.phaseBeats;
+    const cycle = Math.floor(hazardBeat / hazard.cycleBeats);
+    const cyclePosition = hazardBeat % hazard.cycleBeats;
+    if (cyclePosition >= hazard.activeBeat &&
+        cyclePosition < hazard.activeBeat + hazard.activeDuration) {
+      return { status: "active", cycle };
+    }
+    if (cyclePosition >= hazard.warningBeat && cyclePosition < hazard.activeBeat) {
+      return { status: "warning", cycle };
+    }
+    return { status: "idle", cycle };
   }
 
   function drawBackground() {
@@ -769,6 +812,75 @@
     ctx.restore();
   }
 
+  function drawSurgeHazards() {
+    const beatPosition = getMetronomeBeat();
+    surgeHazards.forEach((hazard) => {
+      const platform = platforms.find((item) => item.id === hazard.platformId);
+      const surge = getSurgeStatus(hazard, beatPosition);
+      if (surge.status === "idle") return;
+
+      const x = platform.x + hazard.offsetX;
+      const topY = platform.y - hazard.height;
+      if (surge.status === "warning") {
+        const pulse = 0.55 + 0.45 * Math.sin(beatPosition * Math.PI * 2);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = "#fbbf24";
+        ctx.fillStyle = "rgba(251, 191, 36, 0.18)";
+        ctx.shadowColor = "#fbbf24";
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, platform.y);
+        ctx.lineTo(x, topY + 10);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, topY, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fef3c7";
+        ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("!", x, topY + 4);
+        ctx.restore();
+        return;
+      }
+
+      const flicker = 0.78 + 0.22 * Math.sin(beatPosition * Math.PI * 14 + hazard.id);
+      const drawBolt = () => {
+        ctx.beginPath();
+        ctx.moveTo(x, platform.y);
+        for (let segment = 1; segment <= 6; segment++) {
+          const progress = segment / 6;
+          const zigzag = segment === 6
+            ? 0
+            : Math.sin(beatPosition * Math.PI * 12 + segment * 2.4 + hazard.id) * 8;
+          ctx.lineTo(x + zigzag, platform.y - hazard.height * progress);
+        }
+        ctx.stroke();
+      };
+
+      ctx.save();
+      ctx.globalAlpha = flicker;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#22d3ee";
+      ctx.shadowBlur = 22;
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+      ctx.lineWidth = 10;
+      drawBolt();
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 4;
+      drawBolt();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#ecfeff";
+      ctx.lineWidth = 1.5;
+      drawBolt();
+      ctx.restore();
+    });
+  }
+
   function drawEffects() {
     state.particles.forEach((p) => {
       ctx.save();
@@ -845,6 +957,7 @@
     drawOrb();
     drawPendulum();
     drawPlasmaConduits();
+    drawSurgeHazards();
     drawPlatforms();
     drawPlayer();
     drawEffects();
