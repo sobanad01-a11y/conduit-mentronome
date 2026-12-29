@@ -55,6 +55,8 @@
   const PENDULUM_Y = 34;
   const PENDULUM_LENGTH = 78;
   const PENDULUM_SWING_ANGLE = 0.58;
+  const SPOTLIGHT_RADIUS = 340;
+  const SPOTLIGHT_HALF_ANGLE = 0.58;
   const platforms = [
     { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, beatsPerCycleX: 4, beatsPerCycleY: 1, phaseBeatsX: 0, phaseBeatsY: 0, color: "#34d399" },
     { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, beatsPerCycleX: 1, beatsPerCycleY: 2, phaseBeatsX: 0, phaseBeatsY: 0, color: "#22d3ee" },
@@ -95,6 +97,7 @@
     playerVerticalVelocity: 0,
     playerPlatformId: null,
     pendulumPhase: 0,
+    spotlightAngle: -Math.PI / 2,
     gatePulse: 0,
     screenShake: 0,
     particles: [],
@@ -233,6 +236,7 @@
     state.playerVerticalVelocity = 0;
     state.playerPlatformId = null;
     state.pendulumPhase = 0;
+    state.spotlightAngle = -Math.PI / 2;
     platforms.forEach((platform) => {
       platform.x = platform.baseX;
       platform.y = platform.baseY;
@@ -379,6 +383,7 @@
 
     if (!state.paused && !state.gameOver) {
       state.pendulumPhase += dt * state.bpm / 60;
+      state.spotlightAngle += dt * state.bpm / 60 * (Math.PI / 2);
     }
 
     const isActive = state.running && !state.paused && !state.gameOver;
@@ -786,6 +791,48 @@
     ctx.restore();
   }
 
+  function drawSpotlight() {
+    const x = state.playerX;
+    const y = state.playerY;
+    const startAngle = state.spotlightAngle - SPOTLIGHT_HALF_ANGLE;
+    const endAngle = state.spotlightAngle + SPOTLIGHT_HALF_ANGLE;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(2, 6, 23, 0.86)";
+    ctx.beginPath();
+    ctx.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, SPOTLIGHT_RADIUS, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fill("evenodd");
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, SPOTLIGHT_RADIUS, startAngle, endAngle);
+    ctx.closePath();
+    ctx.clip();
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, SPOTLIGHT_RADIUS);
+    glow.addColorStop(0, "rgba(34, 211, 238, 0.14)");
+    glow.addColorStop(0.72, "rgba(34, 211, 238, 0.04)");
+    glow.addColorStop(1, "rgba(34, 211, 238, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(startAngle) * SPOTLIGHT_RADIUS, y + Math.sin(startAngle) * SPOTLIGHT_RADIUS);
+    ctx.arc(x, y, SPOTLIGHT_RADIUS, startAngle, endAngle);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (state.screenShake > 0.2) {
@@ -801,6 +848,7 @@
     drawPlatforms();
     drawPlayer();
     drawEffects();
+    drawSpotlight();
     ctx.restore();
   }
 
