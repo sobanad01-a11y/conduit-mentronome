@@ -251,6 +251,12 @@
     state.playerVelocity = 0;
     state.playerVerticalVelocity = 0;
     state.playerPlatformId = null;
+    state.tutorialStep = -1;
+    state.tutorialDistance = 0;
+    state.tutorialMovedLeft = false;
+    state.tutorialMovedRight = false;
+    state.tutorialWasAirborne = false;
+    tutorialBanner.classList.add("hidden");
     state.pendulumPhase = 0;
     state.spotlightAngle = -Math.PI / 2;
     surgeHazards.forEach((hazard) => {
@@ -285,6 +291,36 @@
     instructionsModal.classList.add("hidden");
     state.lastFrameTime = performance.now();
     playTick(true);
+  }
+
+  function setTutorialStep(step) {
+    const steps = [
+      ["1 / 3 - MOVEMENT", "Move left and right with the arrow keys or A / D."],
+      ["2 / 3 - JUMP", "Press Up or W to jump, then land safely."],
+      ["3 / 3 - TIMING", "Watch the orb and pulse when it reaches the center ring."],
+      ["TUTORIAL COMPLETE", "You are ready! Try Arcade, Practice, or the harder Level 2."],
+    ];
+    state.tutorialStep = step;
+    state.tutorialDistance = 0;
+    state.tutorialWasAirborne = false;
+    tutorialProgress.textContent = steps[step][0];
+    tutorialInstruction.textContent = steps[step][1];
+    tutorialBanner.classList.remove("hidden");
+  }
+
+  function startTutorial() {
+    state.mode = "tutorial";
+    state.level = 1;
+    modeArcadeBtn.classList.remove("active");
+    modePracticeBtn.classList.remove("active");
+    levelOneBtn.classList.add("active");
+    levelTwoBtn.classList.remove("active");
+    levelOneBtn.disabled = true;
+    levelTwoBtn.disabled = true;
+    bpmSlider.value = "60";
+    sliderBpmLabel.textContent = "60 BPM";
+    startGame();
+    setTutorialStep(0);
   }
 
   function togglePause() {
@@ -389,8 +425,16 @@
       localStorage.setItem(STORAGE_KEY, String(state.best));
     }
 
-    if (state.mode === "arcade" && state.combo > 0 && state.combo % 8 === 0) {
-      state.bpm = Math.min(180, state.bpm + 4);
+    if ((state.mode === "arcade" || state.level === 2) && state.combo > 0) {
+      const rampInterval = state.level === 2 ? 4 : 8;
+      const rampAmount = state.level === 2 ? 8 : 4;
+      if (state.combo % rampInterval === 0) {
+        state.bpm = Math.min(180, state.bpm + rampAmount);
+      }
+    }
+
+    if (state.mode === "tutorial" && state.tutorialStep === 2) {
+      setTutorialStep(3);
     }
 
     updateHud();
@@ -434,6 +478,13 @@
       state.playerVelocity = 0;
     }
 
+    if (isActive && state.mode === "tutorial" && state.tutorialStep === 0) {
+      state.tutorialDistance += Math.abs(state.playerX - previousPlayerX);
+      if (state.tutorialMovedLeft && state.tutorialMovedRight && state.tutorialDistance >= 60) {
+        setTutorialStep(1);
+      }
+    }
+
     if (isActive) {
       const support = platforms.find((platform) => platform.id === state.playerPlatformId);
       if (support && state.playerX + PLAYER_RADIUS > support.x - support.width / 2 &&
@@ -475,7 +526,14 @@
       }
     }
 
-    if (isActive) {
+    if (isActive && state.mode === "tutorial" && state.tutorialStep === 1) {
+      if (state.playerY < PLAYER_Y - 4) state.tutorialWasAirborne = true;
+      const landed = state.playerPlatformId !== null ||
+        (state.playerY === PLAYER_Y && state.playerVerticalVelocity === 0);
+      if (state.tutorialWasAirborne && landed) setTutorialStep(2);
+    }
+
+    if (isActive && state.mode !== "tutorial") {
       const beatPosition = getMetronomeBeat();
       for (const hazard of surgeHazards) {
         const surge = getSurgeStatus(hazard, beatPosition);
@@ -825,6 +883,8 @@
   }
 
   function drawSurgeHazards() {
+    if (state.mode === "tutorial") return;
+
     const beatPosition = getMetronomeBeat();
     surgeHazards.forEach((hazard) => {
       const platform = platforms.find((item) => item.id === hazard.platformId);
