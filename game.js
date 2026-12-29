@@ -48,8 +48,24 @@
   const PLAYER_MAX_X = LOGICAL_WIDTH - PLAYER_MIN_X;
   const PLAYER_MAX_SPEED = 360;
   const PLAYER_Y = 300;
+  const PLAYER_RADIUS = 10;
   const PLAYER_GRAVITY = 1500;
   const PLAYER_JUMP_SPEED = 560;
+  const platforms = [
+    { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, speedX: 0.85, speedY: 0, phase: 0, color: "#34d399" },
+    { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, speedX: 0, speedY: 1.15, phase: 1.2, color: "#22d3ee" },
+    { baseX: 690, baseY: 168, width: 132, rangeX: 55, rangeY: 5, speedX: 0.65, speedY: 0.8, phase: 2.4, color: "#818cf8" },
+    { baseX: 450, baseY: 126, width: 152, rangeX: 85, rangeY: 0, speedX: 0.5, speedY: 0, phase: 4, color: "#fbbf24" },
+  ].map((platform, index) => ({
+    ...platform,
+    id: index,
+    x: platform.baseX,
+    y: platform.baseY,
+    previousX: platform.baseX,
+    previousY: platform.baseY,
+    deltaX: 0,
+    deltaY: 0,
+  }));
   const movementKeys = { left: false, right: false };
 
   const state = {
@@ -73,6 +89,8 @@
     playerY: PLAYER_Y,
     playerVelocity: 0,
     playerVerticalVelocity: 0,
+    playerPlatformId: null,
+    platformTime: 0,
     gatePulse: 0,
     screenShake: 0,
     particles: [],
@@ -209,6 +227,16 @@
     state.playerY = PLAYER_Y;
     state.playerVelocity = 0;
     state.playerVerticalVelocity = 0;
+    state.playerPlatformId = null;
+    state.platformTime = 0;
+    platforms.forEach((platform) => {
+      platform.x = platform.baseX;
+      platform.y = platform.baseY;
+      platform.previousX = platform.baseX;
+      platform.previousY = platform.baseY;
+      platform.deltaX = 0;
+      platform.deltaY = 0;
+    });
     movementKeys.left = false;
     movementKeys.right = false;
     state.gatePulse = 0;
@@ -345,6 +373,19 @@
     state.gatePulse = Math.max(0, state.gatePulse - dt * 3.8);
     state.screenShake = Math.max(0, state.screenShake - dt * 28);
 
+    const isActive = state.running && !state.paused && !state.gameOver;
+    if (isActive) {
+      state.platformTime += dt;
+      platforms.forEach((platform) => {
+        platform.previousX = platform.x;
+        platform.previousY = platform.y;
+        platform.x = platform.baseX + Math.sin(state.platformTime * platform.speedX + platform.phase) * platform.rangeX;
+        platform.y = platform.baseY + Math.sin(state.platformTime * platform.speedY + platform.phase) * platform.rangeY;
+        platform.deltaX = platform.x - platform.previousX;
+        platform.deltaY = platform.y - platform.previousY;
+      });
+    }
+
     const moveDirection = state.running && !state.paused && !state.gameOver
       ? Number(movementKeys.right) - Number(movementKeys.left)
       : 0;
@@ -358,12 +399,38 @@
       state.playerVelocity = 0;
     }
 
-    if (state.running && !state.paused && !state.gameOver) {
-      state.playerVerticalVelocity += PLAYER_GRAVITY * dt;
-      state.playerY += state.playerVerticalVelocity * dt;
-      if (state.playerY >= PLAYER_Y) {
-        state.playerY = PLAYER_Y;
-        state.playerVerticalVelocity = 0;
+    if (isActive) {
+      const support = platforms.find((platform) => platform.id === state.playerPlatformId);
+      if (support && state.playerX + PLAYER_RADIUS > support.x - support.width / 2 &&
+          state.playerX - PLAYER_RADIUS < support.x + support.width / 2) {
+        state.playerX += support.deltaX;
+        state.playerY = support.y - PLAYER_RADIUS;
+        state.playerVerticalVelocity = support.deltaY / Math.max(dt, 0.001);
+      } else {
+        state.playerPlatformId = null;
+        const previousBottom = state.playerY + PLAYER_RADIUS;
+        const previousY = state.playerY;
+        state.playerVerticalVelocity += PLAYER_GRAVITY * dt;
+        state.playerY += state.playerVerticalVelocity * dt;
+
+        const landedOn = platforms.find((platform) =>
+          state.playerVerticalVelocity >= 0 &&
+          previousBottom <= platform.previousY &&
+          state.playerY + PLAYER_RADIUS >= platform.y &&
+          state.playerX + PLAYER_RADIUS > platform.x - platform.width / 2 &&
+          state.playerX - PLAYER_RADIUS < platform.x + platform.width / 2
+        );
+        if (landedOn) {
+          state.playerY = landedOn.y - PLAYER_RADIUS;
+          state.playerVerticalVelocity = landedOn.deltaY / Math.max(dt, 0.001);
+          state.playerPlatformId = landedOn.id;
+        } else if (state.playerY >= PLAYER_Y) {
+          state.playerY = PLAYER_Y;
+          state.playerVerticalVelocity = 0;
+          state.playerPlatformId = null;
+        } else if (state.playerY < previousY) {
+          state.playerPlatformId = null;
+        }
       }
     }
 
@@ -548,6 +615,21 @@
     ctx.restore();
   }
 
+  function drawPlatforms() {
+    platforms.forEach((platform) => {
+      const left = platform.x - platform.width / 2;
+      ctx.save();
+      ctx.shadowColor = platform.color;
+      ctx.shadowBlur = state.playerPlatformId === platform.id ? 16 : 8;
+      ctx.fillStyle = platform.color;
+      ctx.fillRect(left, platform.y, platform.width, 7);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
+      ctx.fillRect(left + 8, platform.y + 2, platform.width - 16, 2);
+      ctx.restore();
+    });
+  }
+
   function drawEffects() {
     state.particles.forEach((p) => {
       ctx.save();
@@ -580,6 +662,7 @@
     drawBackground();
     drawConduit();
     drawOrb();
+    drawPlatforms();
     drawPlayer();
     drawEffects();
     ctx.restore();
@@ -665,8 +748,9 @@
       }
       if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
         e.preventDefault();
-        if (!e.repeat && state.playerY === PLAYER_Y) {
+        if (!e.repeat && (state.playerY === PLAYER_Y || state.playerPlatformId !== null)) {
           state.playerVerticalVelocity = -PLAYER_JUMP_SPEED;
+          state.playerPlatformId = null;
         }
         return;
       }
