@@ -26,6 +26,10 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayText = document.getElementById("overlayText");
   const startBtn = document.getElementById("startBtn");
+  const tutorialBtn = document.getElementById("tutorialBtn");
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialProgress = document.getElementById("tutorialProgress");
+  const tutorialInstruction = document.getElementById("tutorialInstruction");
   const instructionsBtn = document.getElementById("instructionsBtn");
   const headerInfoBtn = document.getElementById("headerInfoBtn");
   const instructionsModal = document.getElementById("instructionsModal");
@@ -38,6 +42,8 @@
 
   const modeArcadeBtn = document.getElementById("modeArcade");
   const modePracticeBtn = document.getElementById("modePractice");
+  const levelOneBtn = document.getElementById("levelOne");
+  const levelTwoBtn = document.getElementById("levelTwo");
   const bpmSlider = document.getElementById("bpmSlider");
   const sliderBpmLabel = document.getElementById("sliderBpmLabel");
   const livesBar = document.getElementById("livesBar");
@@ -83,6 +89,7 @@
     paused: false,
     gameOver: false,
     mode: "arcade",
+    level: 1,
     soundOn: true,
     bpm: 90,
     score: 0,
@@ -100,6 +107,11 @@
     playerVelocity: 0,
     playerVerticalVelocity: 0,
     playerPlatformId: null,
+    tutorialStep: -1,
+    tutorialDistance: 0,
+    tutorialMovedLeft: false,
+    tutorialMovedRight: false,
+    tutorialWasAirborne: false,
     pendulumPhase: 0,
     spotlightAngle: -Math.PI / 2,
     gatePulse: 0,
