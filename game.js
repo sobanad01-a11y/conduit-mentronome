@@ -2,6 +2,19 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const LOGICAL_WIDTH = 900;
+  const LOGICAL_HEIGHT = 380;
+
+  function setupHiDPICanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = LOGICAL_WIDTH * dpr;
+    canvas.height = LOGICAL_HEIGHT * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  setupHiDPICanvas();
+  window.addEventListener("resize", setupHiDPICanvas);
+
   const scoreVal = document.getElementById("scoreVal");
   const comboVal = document.getElementById("comboVal");
   const bpmVal = document.getElementById("bpmVal");
