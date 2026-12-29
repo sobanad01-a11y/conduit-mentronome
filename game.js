@@ -1048,11 +1048,14 @@
   startBtn.addEventListener("click", () => {
     if (state.paused) {
       togglePause();
+    } else if (state.mode === "tutorial") {
+      startTutorial();
     } else {
       startGame();
     }
   });
 
+  tutorialBtn.addEventListener("click", startTutorial);
   instructionsBtn.addEventListener("click", openInstructions);
   headerInfoBtn.addEventListener("click", openInstructions);
   closeInstructionsBtn.addEventListener("click", closeInstructions);
@@ -1063,10 +1066,15 @@
   resetBtn.addEventListener("click", () => {
     state.running = false;
     state.paused = false;
+    state.mode = "arcade";
     pauseBtn.disabled = true;
     pauseBtn.textContent = "Pause";
     instructionsModal.classList.add("hidden");
     resetStats();
+    levelOneBtn.disabled = false;
+    levelTwoBtn.disabled = false;
+    modeArcadeBtn.classList.add("active");
+    modePracticeBtn.classList.remove("active");
     showOverlay(
       "Rhythm Precision Game",
       "CONDUIT<br /><span>METRONOME</span>",
@@ -1085,11 +1093,32 @@
       state.mode = btn.dataset.mode;
       modeArcadeBtn.classList.toggle("active", state.mode === "arcade");
       modePracticeBtn.classList.toggle("active", state.mode === "practice");
+      levelOneBtn.disabled = false;
+      levelTwoBtn.disabled = false;
+      tutorialBanner.classList.add("hidden");
+    });
+  });
+
+  [levelOneBtn, levelTwoBtn].forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.level = Number(btn.dataset.level);
+      levelOneBtn.classList.toggle("active", state.level === 1);
+      levelTwoBtn.classList.toggle("active", state.level === 2);
+      if (state.level === 2) {
+        state.bpm = Math.max(120, Number(bpmSlider.value));
+        bpmSlider.value = String(state.bpm);
+        sliderBpmLabel.textContent = `${state.bpm} BPM`;
+        updateHud();
+      }
     });
   });
 
   bpmSlider.addEventListener("input", () => {
-    const val = Number(bpmSlider.value);
+    let val = Number(bpmSlider.value);
+    if (state.level === 2 && val < 120) {
+      val = 120;
+      bpmSlider.value = "120";
+    }
     sliderBpmLabel.textContent = `${val} BPM`;
     state.bpm = val;
     updateHud();
@@ -1108,11 +1137,17 @@
       if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
         e.preventDefault();
         movementKeys.left = true;
+        if (state.mode === "tutorial" && state.tutorialStep === 0) {
+          state.tutorialMovedLeft = true;
+        }
         return;
       }
       if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
         e.preventDefault();
         movementKeys.right = true;
+        if (state.mode === "tutorial" && state.tutorialStep === 0) {
+          state.tutorialMovedRight = true;
+        }
         return;
       }
       if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {

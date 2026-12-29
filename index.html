@@ -17,6 +17,7 @@
         <h1>Conduit Metronome</h1>
       </div>
       <div class="header-actions">
+        <button id="tutorialBtn" class="btn btn-ghost">Tutorial</button>
         <button id="headerInfoBtn" class="btn btn-ghost">Instructions</button>
         <button id="soundToggle" class="btn btn-ghost" aria-label="Toggle Sound">
           Sound: ON
@@ -52,6 +53,10 @@
       <canvas id="gameCanvas" width="900" height="380" aria-label="Conduit Metronome Canvas">
         Your browser does not support the HTML5 Canvas element.
       </canvas>
+      <div id="tutorialBanner" class="tutorial-banner hidden" role="status" aria-live="polite">
+        <span id="tutorialProgress" class="tutorial-progress"></span>
+        <strong id="tutorialInstruction"></strong>
+      </div>
 
       <!-- Main Title / Start Screen & Game Over / Pause Overlay -->
       <div id="overlay" class="overlay">
@@ -125,6 +130,14 @@
         <div class="segmented" role="group" aria-label="Game Mode">
           <button id="modeArcade" class="seg-btn active" data-mode="arcade">Arcade</button>
           <button id="modePractice" class="seg-btn" data-mode="practice">Practice</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Level</span>
+        <div class="segmented" role="group" aria-label="Game Level">
+          <button id="levelOne" class="seg-btn active" data-level="1">Level 1</button>
+          <button id="levelTwo" class="seg-btn" data-level="2">Level 2</button>
         </div>
       </div>
 
