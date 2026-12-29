@@ -215,6 +215,24 @@
     overlay.classList.remove("hidden");
   }
 
+  function showMenuOverlay() {
+    if (state.level === 2) {
+      showOverlay(
+        "Level 2 - Tempo Shift",
+        "CONDUIT<br /><span>OVERCLOCKED</span>",
+        "Start at 120 BPM. Platforms move faster, and every four successful hits raise the tempo.",
+        "Play Level 2"
+      );
+    } else {
+      showOverlay(
+        "Rhythm Precision Game",
+        "CONDUIT<br /><span>METRONOME</span>",
+        "Lock into the pulse. Hit the center gate right on the beat to keep the conduit energized.",
+        "Play"
+      );
+    }
+  }
+
   function hideOverlay() {
     overlay.classList.add("hidden");
   }
@@ -425,16 +443,16 @@
       localStorage.setItem(STORAGE_KEY, String(state.best));
     }
 
+    if (state.mode === "tutorial" && state.tutorialStep === 2) {
+      setTutorialStep(3);
+    }
+
     if ((state.mode === "arcade" || state.level === 2) && state.combo > 0) {
       const rampInterval = state.level === 2 ? 4 : 8;
       const rampAmount = state.level === 2 ? 8 : 4;
       if (state.combo % rampInterval === 0) {
         state.bpm = Math.min(180, state.bpm + rampAmount);
       }
-    }
-
-    if (state.mode === "tutorial" && state.tutorialStep === 2) {
-      setTutorialStep(3);
     }
 
     updateHud();
@@ -524,6 +542,13 @@
           state.playerPlatformId = null;
         }
       }
+    }
+
+    if (isActive && state.mode === "tutorial" && state.tutorialStep === 1) {
+      if (state.playerY < PLAYER_Y - 4) state.tutorialWasAirborne = true;
+      const landed = state.playerPlatformId !== null ||
+        (state.playerY === PLAYER_Y && state.playerVerticalVelocity === 0);
+      if (state.tutorialWasAirborne && landed) setTutorialStep(2);
     }
 
     if (isActive && state.mode === "tutorial" && state.tutorialStep === 1) {
@@ -1075,12 +1100,7 @@
     levelTwoBtn.disabled = false;
     modeArcadeBtn.classList.add("active");
     modePracticeBtn.classList.remove("active");
-    showOverlay(
-      "Rhythm Precision Game",
-      "CONDUIT<br /><span>METRONOME</span>",
-      "Lock into the pulse. Hit the center gate right on the beat to keep the conduit energized.",
-      "Play"
-    );
+    showMenuOverlay();
   });
 
   soundToggle.addEventListener("click", () => {
@@ -1091,6 +1111,7 @@
   [modeArcadeBtn, modePracticeBtn].forEach((btn) => {
     btn.addEventListener("click", () => {
       state.mode = btn.dataset.mode;
+      state.tutorialStep = -1;
       modeArcadeBtn.classList.toggle("active", state.mode === "arcade");
       modePracticeBtn.classList.toggle("active", state.mode === "practice");
       levelOneBtn.disabled = false;
@@ -1110,6 +1131,7 @@
         sliderBpmLabel.textContent = `${state.bpm} BPM`;
         updateHud();
       }
+      if (!state.running) showMenuOverlay();
     });
   });
 
