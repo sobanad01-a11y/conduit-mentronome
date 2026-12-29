@@ -403,13 +403,15 @@
       const support = platforms.find((platform) => platform.id === state.playerPlatformId);
       if (support && state.playerX + PLAYER_RADIUS > support.x - support.width / 2 &&
           state.playerX - PLAYER_RADIUS < support.x + support.width / 2) {
-        state.playerX += support.deltaX;
+        state.playerX = Math.max(
+          PLAYER_MIN_X,
+          Math.min(PLAYER_MAX_X, state.playerX + support.deltaX)
+        );
         state.playerY = support.y - PLAYER_RADIUS;
         state.playerVerticalVelocity = support.deltaY / Math.max(dt, 0.001);
       } else {
         state.playerPlatformId = null;
         const previousBottom = state.playerY + PLAYER_RADIUS;
-        const previousY = state.playerY;
         state.playerVerticalVelocity += PLAYER_GRAVITY * dt;
         state.playerY += state.playerVerticalVelocity * dt;
 
@@ -427,8 +429,6 @@
         } else if (state.playerY >= PLAYER_Y) {
           state.playerY = PLAYER_Y;
           state.playerVerticalVelocity = 0;
-          state.playerPlatformId = null;
-        } else if (state.playerY < previousY) {
           state.playerPlatformId = null;
         }
       }
