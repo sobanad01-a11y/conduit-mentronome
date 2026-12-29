@@ -425,6 +425,11 @@ body {
   color: var(--cyan);
 }
 
+.seg-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .slider-group {
   min-width: 190px;
 }
