@@ -1,0 +1,554 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const scoreVal = document.getElementById("scoreVal");
+  const comboVal = document.getElementById("comboVal");
+  const bpmVal = document.getElementById("bpmVal");
+  const accVal = document.getElementById("accVal");
+  const bestVal = document.getElementById("bestVal");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayText = document.getElementById("overlayText");
+  const startBtn = document.getElementById("startBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const soundToggle = document.getElementById("soundToggle");
+
+  const modeArcadeBtn = document.getElementById("modeArcade");
+  const modePracticeBtn = document.getElementById("modePractice");
+  const bpmSlider = document.getElementById("bpmSlider");
+  const sliderBpmLabel = document.getElementById("sliderBpmLabel");
+  const livesBar = document.getElementById("livesBar");
+
+  const STORAGE_KEY = "conduit_metronome_best_v1";
+  const MAX_LIVES = 5;
+
+  const state = {
+    running: false,
+    paused: false,
+    gameOver: false,
+    mode: "arcade",
+    soundOn: true,
+    bpm: 90,
+    score: 0,
+    combo: 0,
+    best: Number(localStorage.getItem(STORAGE_KEY) || 0),
+    lives: MAX_LIVES,
+    hits: 0,
+    attempts: 0,
+    beatIndex: 0,
+    beatPhase: 0, // 0..1 across a single beat; center gate is at 0.5
+    lastFrameTime: 0,
+    beatScored: false,
+    gatePulse: 0,
+    screenShake: 0,
+    particles: [],
+    popups: [],
+  };
+
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) audioCtx = new AudioCtx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.14) {
+    if (!state.soundOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playTick(isAccent) {
+    playTone(isAccent ? 880 : 660, 0.06, "triangle", isAccent ? 0.14 : 0.09);
+  }
+
+  function playHit(grade) {
+    if (grade === "PERFECT") {
+      playTone(587.33, 0.14, "sine", 0.16);
+      setTimeout(() => playTone(880, 0.18, "sine", 0.12), 45);
+    } else if (grade === "GREAT") {
+      playTone(523.25, 0.14, "sine", 0.13);
+    } else {
+      playTone(392.0, 0.12, "triangle", 0.1);
+    }
+  }
+
+  function playMiss() {
+    playTone(170, 0.22, "sawtooth", 0.11);
+  }
+
+  function spawnParticles(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 70 + Math.random() * 170;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        radius: 2 + Math.random() * 3.5,
+        color,
+      });
+    }
+  }
+
+  function spawnPopup(text, color) {
+    state.popups.push({
+      text,
+      color,
+      x: canvas.width / 2,
+      y: canvas.height / 2 - 48,
+      life: 1,
+    });
+  }
+
+  function updateHud() {
+    scoreVal.textContent = state.score.toLocaleString();
+    comboVal.textContent = `${state.combo}x`;
+    bpmVal.textContent = Math.round(state.bpm);
+    const acc = state.attempts === 0 ? 100 : Math.round((state.hits / state.attempts) * 100);
+    accVal.textContent = `${acc}%`;
+    bestVal.textContent = state.best.toLocaleString();
+
+    const lifeNodes = livesBar.querySelectorAll(".life");
+    lifeNodes.forEach((node, idx) => {
+      node.classList.toggle("active", idx < state.lives);
+    });
+  }
+
+  function showOverlay(title, text, buttonText) {
+    overlayTitle.textContent = title;
+    overlayText.innerHTML = text;
+    startBtn.textContent = buttonText;
+    overlay.classList.remove("hidden");
+  }
+
+  function hideOverlay() {
+    overlay.classList.add("hidden");
+  }
+
+  function resetStats() {
+    state.bpm = Number(bpmSlider.value);
+    state.score = 0;
+    state.combo = 0;
+    state.lives = MAX_LIVES;
+    state.hits = 0;
+    state.attempts = 0;
+    state.beatIndex = 0;
+    state.beatPhase = 0;
+    state.beatScored = false;
+    state.gatePulse = 0;
+    state.screenShake = 0;
+    state.gameOver = false;
+    state.particles = [];
+    state.popups = [];
+    updateHud();
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetStats();
+    state.running = true;
+    state.paused = false;
+    pauseBtn.disabled = false;
+    pauseBtn.textContent = "Pause";
+    hideOverlay();
+    state.lastFrameTime = performance.now();
+    playTick(true);
+  }
+
+  function togglePause() {
+    if (!state.running || state.gameOver) return;
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    if (state.paused) {
+      showOverlay("Paused", "Press <strong>P</strong> or click Resume to jump back onto the beat.", "Resume");
+    } else {
+      hideOverlay();
+      state.lastFrameTime = performance.now();
+    }
+  }
+
+  function endGame() {
+    state.running = false;
+    state.gameOver = true;
+    pauseBtn.disabled = true;
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem(STORAGE_KEY, String(state.best));
+    }
+    updateHud();
+    showOverlay(
+      "Conduit Overloaded",
+      `Final Score: <strong>${state.score.toLocaleString()}</strong> &bull; Best: <strong>${state.best.toLocaleString()}</strong>`,
+      "Play Again"
+    );
+  }
+
+  function registerMiss(reason = "MISS") {
+    state.attempts += 1;
+    state.combo = 0;
+    state.screenShake = 7;
+    playMiss();
+    spawnPopup(reason, "#fb7185");
+    spawnParticles(canvas.width / 2, canvas.height / 2, "#fb7185", 12);
+
+    if (state.mode === "arcade") {
+      state.lives = Math.max(0, state.lives - 1);
+      if (state.lives === 0) {
+        endGame();
+        return;
+      }
+    }
+    updateHud();
+  }
+
+  function handlePulseInput() {
+    if (!state.running || state.paused || state.gameOver) return;
+    ensureAudio();
+
+    if (state.beatScored) return;
+
+    // Distance from center gate (phase = 0.5)
+    const dist = Math.abs(state.beatPhase - 0.5);
+    const perfectWindow = 0.065;
+    const greatWindow = 0.13;
+    const goodWindow = 0.2;
+
+    state.beatScored = true;
+    state.gatePulse = 1;
+
+    if (dist <= perfectWindow) {
+      state.hits += 1;
+      state.attempts += 1;
+      state.combo += 1;
+      const bonus = 100 + Math.min(state.combo * 10, 200);
+      state.score += bonus;
+      playHit("PERFECT");
+      spawnPopup(`PERFECT +${bonus}`, "#22d3ee");
+      spawnParticles(canvas.width / 2, canvas.height / 2, "#22d3ee", 22);
+    } else if (dist <= greatWindow) {
+      state.hits += 1;
+      state.attempts += 1;
+      state.combo += 1;
+      const bonus = 60 + Math.min(state.combo * 5, 100);
+      state.score += bonus;
+      playHit("GREAT");
+      spawnPopup(`GREAT +${bonus}`, "#34d399");
+      spawnParticles(canvas.width / 2, canvas.height / 2, "#34d399", 14);
+    } else if (dist <= goodWindow) {
+      state.hits += 1;
+      state.attempts += 1;
+      state.combo += 1;
+      state.score += 30;
+      playHit("GOOD");
+      spawnPopup("GOOD +30", "#fbbf24");
+      spawnParticles(canvas.width / 2, canvas.height / 2, "#fbbf24", 10);
+    } else {
+      registerMiss(state.beatPhase < 0.5 ? "EARLY" : "LATE");
+      return;
+    }
+
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem(STORAGE_KEY, String(state.best));
+    }
+
+    // Gradually ramp tempo in Arcade mode
+    if (state.mode === "arcade" && state.combo > 0 && state.combo % 8 === 0) {
+      state.bpm = Math.min(180, state.bpm + 4);
+    }
+
+    updateHud();
+  }
+
+  function update(dt) {
+    // Visual decay always updates smoothly
+    state.gatePulse = Math.max(0, state.gatePulse - dt * 3.8);
+    state.screenShake = Math.max(0, state.screenShake - dt * 28);
+
+    state.particles = state.particles.filter((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt * 1.9;
+      return p.life > 0;
+    });
+
+    state.popups = state.popups.filter((p) => {
+      p.y -= dt * 38;
+      p.life -= dt * 1.4;
+      return p.life > 0;
+    });
+
+    if (!state.running || state.paused || state.gameOver) return;
+
+    const beatsPerSec = state.bpm / 60;
+    state.beatPhase += dt * beatsPerSec;
+
+    if (state.beatPhase >= 1) {
+      if (!state.beatScored) {
+        registerMiss("MISS");
+        if (state.gameOver) return;
+      }
+      state.beatPhase -= 1;
+      state.beatIndex += 1;
+      state.beatScored = false;
+      playTick(state.beatIndex % 4 === 0);
+    }
+  }
+
+  function getOrbX() {
+    const pad = 80;
+    const width = canvas.width - pad * 2;
+    // Sweep left-to-right on even beats, right-to-left on odd beats like a metronome
+    const dir = state.beatIndex % 2 === 0 ? state.beatPhase : 1 - state.beatPhase;
+    return pad + dir * width;
+  }
+
+  function drawBackground() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#060a14";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle circuit grid
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
+    ctx.lineWidth = 1;
+    const step = 45;
+    for (let x = step; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = step; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawConduit() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cy = h / 2;
+    const pad = 80;
+
+    // Outer rail glow
+    ctx.save();
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+    ctx.lineWidth = 18;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(pad, cy);
+    ctx.lineTo(w - pad, cy);
+    ctx.stroke();
+
+    // Inner track
+    ctx.strokeStyle = "#14223a";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(pad, cy);
+    ctx.lineTo(w - pad, cy);
+    ctx.stroke();
+
+    // End nodes
+    [pad, w - pad].forEach((nx) => {
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.7)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(nx, cy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Timing zones around center gate
+    const trackLen = w - pad * 2;
+    const drawZone = (halfPhase, color) => {
+      ctx.fillStyle = color;
+      const zw = halfPhase * 2 * trackLen;
+      ctx.fillRect(w / 2 - zw / 2, cy - 12, zw, 24);
+    };
+    drawZone(0.2, "rgba(251, 191, 36, 0.08)");
+    drawZone(0.13, "rgba(52, 211, 153, 0.12)");
+    drawZone(0.065, "rgba(34, 211, 238, 0.22)");
+
+    // Center resonance gate
+    const gateR = 32 + state.gatePulse * 14;
+    ctx.strokeStyle = state.gatePulse > 0.1 ? "#22d3ee" : "rgba(129, 140, 248, 0.85)";
+    ctx.lineWidth = 4 + state.gatePulse * 2;
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = 12 + state.gatePulse * 18;
+    ctx.beginPath();
+    ctx.arc(w / 2, cy, gateR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Vertical gate markers
+    ctx.beginPath();
+    ctx.moveTo(w / 2, cy - 58);
+    ctx.lineTo(w / 2, cy - 38);
+    ctx.moveTo(w / 2, cy + 38);
+    ctx.lineTo(w / 2, cy + 58);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawOrb() {
+    const x = getOrbX();
+    const y = canvas.height / 2;
+    const isAccent = state.beatIndex % 4 === 0;
+    const color = isAccent ? "#22d3ee" : "#818cf8";
+
+    // Beat progress bar under conduit
+    const w = canvas.width;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.15)";
+    ctx.fillRect(w / 2 - 90, y + 95, 180, 4);
+    ctx.fillStyle = color;
+    ctx.fillRect(w / 2 - 90, y + 95, 180 * state.beatPhase, 4);
+
+    // Glowing metronome pulse orb
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEffects() {
+    state.particles.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+    state.popups.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+    });
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (state.screenShake > 0.2) {
+      const dx = (Math.random() - 0.5) * state.screenShake * 2;
+      const dy = (Math.random() - 0.5) * state.screenShake * 2;
+      ctx.translate(dx, dy);
+    }
+    drawBackground();
+    drawConduit();
+    drawOrb();
+    drawEffects();
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - (state.lastFrameTime || now)) / 1000);
+    state.lastFrameTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Event listeners
+  startBtn.addEventListener("click", () => {
+    if (state.paused) {
+      togglePause();
+    } else {
+      startGame();
+    }
+  });
+
+  pauseBtn.addEventListener("click", togglePause);
+
+  resetBtn.addEventListener("click", () => {
+    state.running = false;
+    state.paused = false;
+    pauseBtn.disabled = true;
+    pauseBtn.textContent = "Pause";
+    resetStats();
+    showOverlay(
+      "Sync the Conduit",
+      "Tap <strong>Space</strong> or <strong>Click</strong> when the glowing pulse crosses the center gate on the beat.",
+      "Start Game"
+    );
+  });
+
+  soundToggle.addEventListener("click", () => {
+    state.soundOn = !state.soundOn;
+    soundToggle.textContent = `Sound: ${state.soundOn ? "ON" : "OFF"}`;
+  });
+
+  [modeArcadeBtn, modePracticeBtn].forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.mode = btn.dataset.mode;
+      modeArcadeBtn.classList.toggle("active", state.mode === "arcade");
+      modePracticeBtn.classList.toggle("active", state.mode === "practice");
+    });
+  });
+
+  bpmSlider.addEventListener("input", () => {
+    const val = Number(bpmSlider.value);
+    sliderBpmLabel.textContent = `${val} BPM`;
+    state.bpm = val;
+    updateHud();
+  });
+
+  canvas.addEventListener("pointerdown", () => {
+    handlePulseInput();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "Enter") {
+      if (state.running && !state.paused && !state.gameOver) {
+        e.preventDefault();
+        handlePulseInput();
+      }
+    } else if (e.key === "p" || e.key === "P") {
+      togglePause();
+    }
+  });
+
+  // Initial render
+  updateHud();
+  requestAnimationFrame(loop);
+})();

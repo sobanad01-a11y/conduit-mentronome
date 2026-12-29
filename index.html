@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conduit Metronome</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Conduit Metronome</h1>
+      </div>
+      <div class="header-actions">
+        <button id="soundToggle" class="btn btn-ghost" aria-label="Toggle Sound">
+          Sound: ON
+        </button>
+        <button id="resetBtn" class="btn btn-ghost">Reset</button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="Game stats">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span id="scoreVal" class="stat-value">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Combo</span>
+        <span id="comboVal" class="stat-value">0x</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">BPM</span>
+        <span id="bpmVal" class="stat-value">90</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Accuracy</span>
+        <span id="accVal" class="stat-value">100%</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Best</span>
+        <span id="bestVal" class="stat-value">0</span>
+      </div>
+    </section>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="900" height="360" aria-label="Conduit Metronome Canvas"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">Sync the Conduit</h2>
+          <p id="overlayText">
+            Tap <strong>Space</strong> or <strong>Click</strong> when the glowing pulse crosses the center gate on the beat.
+          </p>
+          <button id="startBtn" class="btn btn-primary">Start Game</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="controls">
+      <div class="control-group">
+        <span class="control-label">Mode</span>
+        <div class="segmented" role="group" aria-label="Game Mode">
+          <button id="modeArcade" class="seg-btn active" data-mode="arcade">Arcade</button>
+          <button id="modePractice" class="seg-btn" data-mode="practice">Practice</button>
+        </div>
+      </div>
+
+      <div class="control-group slider-group">
+        <label for="bpmSlider" class="control-label">
+          Tempo: <strong id="sliderBpmLabel">90 BPM</strong>
+        </label>
+        <input id="bpmSlider" type="range" min="60" max="180" value="90" step="1" />
+      </div>
+
+      <div class="control-group lives-group">
+        <span class="control-label">Stability</span>
+        <div id="livesBar" class="lives-bar" aria-label="Remaining stability">
+          <span class="life active"></span>
+          <span class="life active"></span>
+          <span class="life active"></span>
+          <span class="life active"></span>
+          <span class="life active"></span>
+        </div>
+      </div>
+
+      <button id="pauseBtn" class="btn btn-secondary" disabled>Pause</button>
+    </section>
+
+    <footer class="hint">
+      Press <kbd>Space</kbd> / <kbd>Enter</kbd> or click the conduit to pulse &nbsp;&bull;&nbsp; <kbd>P</kbd> to pause
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
