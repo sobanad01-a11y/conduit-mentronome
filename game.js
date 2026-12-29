@@ -389,6 +389,7 @@
     const moveDirection = state.running && !state.paused && !state.gameOver
       ? Number(movementKeys.right) - Number(movementKeys.left)
       : 0;
+    const previousPlayerX = state.playerX;
     const targetVelocity = moveDirection * PLAYER_MAX_SPEED;
     state.playerVelocity += (targetVelocity - state.playerVelocity) * (1 - Math.exp(-12 * dt));
     state.playerX = Math.max(
@@ -414,18 +415,24 @@
         const previousBottom = state.playerY + PLAYER_RADIUS;
         state.playerVerticalVelocity += PLAYER_GRAVITY * dt;
         state.playerY += state.playerVerticalVelocity * dt;
+        const nextBottom = state.playerY + PLAYER_RADIUS;
 
-        const landedOn = platforms.find((platform) =>
-          state.playerVerticalVelocity >= 0 &&
-          previousBottom <= platform.previousY &&
-          state.playerY + PLAYER_RADIUS >= platform.y &&
-          state.playerX + PLAYER_RADIUS > platform.x - platform.width / 2 &&
-          state.playerX - PLAYER_RADIUS < platform.x + platform.width / 2
-        );
+        const landedOn = platforms.find((platform) => {
+          const gapBefore = platform.previousY - previousBottom;
+          const gapAfter = platform.y - nextBottom;
+          if (gapBefore < 0 || gapAfter > 0 || gapBefore === gapAfter) return false;
+
+          const impactTime = gapBefore / (gapBefore - gapAfter);
+          const playerXAtImpact = previousPlayerX + (state.playerX - previousPlayerX) * impactTime;
+          const platformXAtImpact = platform.previousX + platform.deltaX * impactTime;
+          return playerXAtImpact + PLAYER_RADIUS > platformXAtImpact - platform.width / 2 &&
+            playerXAtImpact - PLAYER_RADIUS < platformXAtImpact + platform.width / 2;
+        });
         if (landedOn) {
           state.playerY = landedOn.y - PLAYER_RADIUS;
           state.playerVerticalVelocity = landedOn.deltaY / Math.max(dt, 0.001);
           state.playerPlatformId = landedOn.id;
+          spawnParticles(state.playerX, landedOn.y, landedOn.color, 8);
         } else if (state.playerY >= PLAYER_Y) {
           state.playerY = PLAYER_Y;
           state.playerVerticalVelocity = 0;
@@ -630,6 +637,49 @@
     });
   }
 
+  function drawPlasmaConduits() {
+    ctx.save();
+    ctx.lineCap = "round";
+
+    for (let i = 0; i < platforms.length - 1; i++) {
+      const first = platforms[i];
+      const second = platforms[i + 1];
+      const firstIsLeft = first.x <= second.x;
+      const startX = first.x + (firstIsLeft ? first.width : -first.width) / 2;
+      const endX = second.x + (firstIsLeft ? -second.width : second.width) / 2;
+      const startY = first.y + 3;
+      const endY = second.y + 3;
+
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.2)";
+      ctx.lineWidth = 8;
+      ctx.shadowColor = "#22d3ee";
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(103, 232, 249, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      for (let bead = 0; bead < 3; bead++) {
+        const progress = (state.platformTime * 0.7 + i * 0.23 + bead / 3) % 1;
+        const x = startX + (endX - startX) * progress;
+        const y = startY + (endY - startY) * progress;
+        ctx.shadowColor = "#67e8f9";
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = "#cffafe";
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
   function drawEffects() {
     state.particles.forEach((p) => {
       ctx.save();
@@ -662,6 +712,7 @@
     drawBackground();
     drawConduit();
     drawOrb();
+    drawPlasmaConduits();
     drawPlatforms();
     drawPlayer();
     drawEffects();
