@@ -56,10 +56,10 @@
   const PENDULUM_LENGTH = 78;
   const PENDULUM_SWING_ANGLE = 0.58;
   const platforms = [
-    { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, speedX: 0.85, speedY: 0, phase: 0, color: "#34d399" },
-    { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, speedX: 0, speedY: 1.15, phase: 1.2, color: "#22d3ee" },
-    { baseX: 690, baseY: 168, width: 132, rangeX: 55, rangeY: 5, speedX: 0.65, speedY: 0.8, phase: 2.4, color: "#818cf8" },
-    { baseX: 450, baseY: 126, width: 152, rangeX: 85, rangeY: 0, speedX: 0.5, speedY: 0, phase: 4, color: "#fbbf24" },
+    { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, beatsPerCycleX: 4, beatsPerCycleY: 1, phase: 0, color: "#34d399" },
+    { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, beatsPerCycleX: 1, beatsPerCycleY: 2, phase: 1.2, color: "#22d3ee" },
+    { baseX: 690, baseY: 168, width: 132, rangeX: 55, rangeY: 5, beatsPerCycleX: 4, beatsPerCycleY: 2, phase: 2.4, color: "#818cf8" },
+    { baseX: 450, baseY: 126, width: 152, rangeX: 85, rangeY: 0, beatsPerCycleX: 8, beatsPerCycleY: 1, phase: 4, color: "#fbbf24" },
   ].map((platform, index) => ({
     ...platform,
     id: index,
@@ -94,7 +94,6 @@
     playerVelocity: 0,
     playerVerticalVelocity: 0,
     playerPlatformId: null,
-    platformTime: 0,
     pendulumPhase: 0,
     gatePulse: 0,
     screenShake: 0,
@@ -233,7 +232,6 @@
     state.playerVelocity = 0;
     state.playerVerticalVelocity = 0;
     state.playerPlatformId = null;
-    state.platformTime = 0;
     state.pendulumPhase = 0;
     platforms.forEach((platform) => {
       platform.x = platform.baseX;
@@ -385,12 +383,14 @@
 
     const isActive = state.running && !state.paused && !state.gameOver;
     if (isActive) {
-      state.platformTime += dt;
+      const beatPosition = getMetronomeBeat();
       platforms.forEach((platform) => {
         platform.previousX = platform.x;
         platform.previousY = platform.y;
-        platform.x = platform.baseX + Math.sin(state.platformTime * platform.speedX + platform.phase) * platform.rangeX;
-        platform.y = platform.baseY + Math.sin(state.platformTime * platform.speedY + platform.phase) * platform.rangeY;
+        const xPhase = Math.PI * 2 * beatPosition / platform.beatsPerCycleX + platform.phase;
+        const yPhase = Math.PI * 2 * beatPosition / platform.beatsPerCycleY + platform.phase;
+        platform.x = platform.baseX + Math.sin(xPhase) * platform.rangeX;
+        platform.y = platform.baseY + Math.sin(yPhase) * platform.rangeY;
         platform.deltaX = platform.x - platform.previousX;
         platform.deltaY = platform.y - platform.previousY;
       });
@@ -488,6 +488,10 @@
     const width = LOGICAL_WIDTH - pad * 2;
     const dir = state.beatIndex % 2 === 0 ? state.beatPhase : 1 - state.beatPhase;
     return pad + dir * width;
+  }
+
+  function getMetronomeBeat() {
+    return state.beatIndex + state.beatPhase;
   }
 
   function drawBackground() {
@@ -735,7 +739,7 @@
       ctx.stroke();
 
       for (let bead = 0; bead < 3; bead++) {
-        const progress = (state.platformTime * 0.7 + i * 0.23 + bead / 3) % 1;
+        const progress = (getMetronomeBeat() * 0.7 + i * 0.23 + bead / 3) % 1;
         const x = startX + (endX - startX) * progress;
         const y = startY + (endY - startY) * progress;
         ctx.shadowColor = "#67e8f9";
