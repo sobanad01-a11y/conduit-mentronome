@@ -48,6 +48,8 @@
   const PLAYER_MAX_X = LOGICAL_WIDTH - PLAYER_MIN_X;
   const PLAYER_MAX_SPEED = 360;
   const PLAYER_Y = 300;
+  const PLAYER_GRAVITY = 1500;
+  const PLAYER_JUMP_SPEED = 560;
   const movementKeys = { left: false, right: false };
 
   const state = {
@@ -68,7 +70,9 @@
     lastFrameTime: 0,
     beatScored: false,
     playerX: LOGICAL_WIDTH / 2,
+    playerY: PLAYER_Y,
     playerVelocity: 0,
+    playerVerticalVelocity: 0,
     gatePulse: 0,
     screenShake: 0,
     particles: [],
@@ -202,7 +206,9 @@
     state.beatPhase = 0;
     state.beatScored = false;
     state.playerX = LOGICAL_WIDTH / 2;
+    state.playerY = PLAYER_Y;
     state.playerVelocity = 0;
+    state.playerVerticalVelocity = 0;
     movementKeys.left = false;
     movementKeys.right = false;
     state.gatePulse = 0;
@@ -350,6 +356,15 @@
     );
     if (state.playerX === PLAYER_MIN_X || state.playerX === PLAYER_MAX_X) {
       state.playerVelocity = 0;
+    }
+
+    if (state.running && !state.paused && !state.gameOver) {
+      state.playerVerticalVelocity += PLAYER_GRAVITY * dt;
+      state.playerY += state.playerVerticalVelocity * dt;
+      if (state.playerY >= PLAYER_Y) {
+        state.playerY = PLAYER_Y;
+        state.playerVerticalVelocity = 0;
+      }
     }
 
     state.particles = state.particles.filter((p) => {
@@ -510,17 +525,25 @@
     ctx.lineTo(PLAYER_MAX_X, PLAYER_Y);
     ctx.stroke();
 
+    const heightAboveGround = PLAYER_Y - state.playerY;
+    ctx.globalAlpha = Math.max(0.18, 1 - heightAboveGround / 180);
+    ctx.fillStyle = "rgba(2, 6, 23, 0.8)";
+    ctx.beginPath();
+    ctx.ellipse(state.playerX, PLAYER_Y + 13, 14 - Math.min(7, heightAboveGround / 18), 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
     ctx.shadowColor = "#34d399";
     ctx.shadowBlur = 18;
     ctx.fillStyle = "#34d399";
     ctx.beginPath();
-    ctx.arc(state.playerX, PLAYER_Y, 10, 0, Math.PI * 2);
+    ctx.arc(state.playerX, state.playerY, 10, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#ecfdf5";
     ctx.beginPath();
-    ctx.arc(state.playerX, PLAYER_Y, 4, 0, Math.PI * 2);
+    ctx.arc(state.playerX, state.playerY, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -638,6 +661,13 @@
       if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
         e.preventDefault();
         movementKeys.right = true;
+        return;
+      }
+      if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        if (!e.repeat && state.playerY === PLAYER_Y) {
+          state.playerVerticalVelocity = -PLAYER_JUMP_SPEED;
+        }
         return;
       }
     }
