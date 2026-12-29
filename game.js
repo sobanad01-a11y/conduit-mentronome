@@ -51,6 +51,10 @@
   const PLAYER_RADIUS = 10;
   const PLAYER_GRAVITY = 1500;
   const PLAYER_JUMP_SPEED = 560;
+  const PENDULUM_X = LOGICAL_WIDTH / 2;
+  const PENDULUM_Y = 34;
+  const PENDULUM_LENGTH = 78;
+  const PENDULUM_SWING_ANGLE = 0.58;
   const platforms = [
     { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, speedX: 0.85, speedY: 0, phase: 0, color: "#34d399" },
     { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, speedX: 0, speedY: 1.15, phase: 1.2, color: "#22d3ee" },
@@ -91,6 +95,7 @@
     playerVerticalVelocity: 0,
     playerPlatformId: null,
     platformTime: 0,
+    pendulumPhase: 0,
     gatePulse: 0,
     screenShake: 0,
     particles: [],
@@ -229,6 +234,7 @@
     state.playerVerticalVelocity = 0;
     state.playerPlatformId = null;
     state.platformTime = 0;
+    state.pendulumPhase = 0;
     platforms.forEach((platform) => {
       platform.x = platform.baseX;
       platform.y = platform.baseY;
@@ -372,6 +378,10 @@
   function update(dt) {
     state.gatePulse = Math.max(0, state.gatePulse - dt * 3.8);
     state.screenShake = Math.max(0, state.screenShake - dt * 28);
+
+    if (!state.paused && !state.gameOver) {
+      state.pendulumPhase += dt * state.bpm / 60;
+    }
 
     const isActive = state.running && !state.paused && !state.gameOver;
     if (isActive) {
@@ -590,6 +600,66 @@
     ctx.restore();
   }
 
+  function getPendulumBob(phase) {
+    const angle = PENDULUM_SWING_ANGLE * Math.cos(Math.PI * phase);
+    return {
+      x: PENDULUM_X + Math.sin(angle) * PENDULUM_LENGTH,
+      y: PENDULUM_Y + Math.cos(angle) * PENDULUM_LENGTH,
+    };
+  }
+
+  function drawPendulum() {
+    for (let trail = 3; trail > 0; trail--) {
+      const bob = getPendulumBob(state.pendulumPhase - trail * 0.045);
+      ctx.save();
+      ctx.globalAlpha = 0.045 * (4 - trail);
+      ctx.fillStyle = "#67e8f9";
+      ctx.beginPath();
+      ctx.arc(bob.x, bob.y, 5 - trail * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const bob = getPendulumBob(state.pendulumPhase);
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.72)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(PENDULUM_X, PENDULUM_Y);
+    ctx.lineTo(bob.x, bob.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.72)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PENDULUM_X, PENDULUM_Y);
+    ctx.lineTo(bob.x, bob.y);
+    ctx.stroke();
+
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#16223a";
+    ctx.beginPath();
+    ctx.arc(PENDULUM_X, PENDULUM_Y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#67e8f9";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(bob.x, bob.y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.arc(bob.x - 3, bob.y - 3, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawPlayer() {
     ctx.save();
     ctx.strokeStyle = "rgba(52, 211, 153, 0.28)";
@@ -712,6 +782,7 @@
     drawBackground();
     drawConduit();
     drawOrb();
+    drawPendulum();
     drawPlasmaConduits();
     drawPlatforms();
     drawPlayer();
