@@ -44,6 +44,11 @@
 
   const STORAGE_KEY = "conduit_metronome_best_v1";
   const MAX_LIVES = 5;
+  const PLAYER_MIN_X = 93;
+  const PLAYER_MAX_X = LOGICAL_WIDTH - PLAYER_MIN_X;
+  const PLAYER_MAX_SPEED = 360;
+  const PLAYER_Y = 300;
+  const movementKeys = { left: false, right: false };
 
   const state = {
     running: false,
@@ -62,6 +67,8 @@
     beatPhase: 0,
     lastFrameTime: 0,
     beatScored: false,
+    playerX: LOGICAL_WIDTH / 2,
+    playerVelocity: 0,
     gatePulse: 0,
     screenShake: 0,
     particles: [],
@@ -194,6 +201,10 @@
     state.beatIndex = 0;
     state.beatPhase = 0;
     state.beatScored = false;
+    state.playerX = LOGICAL_WIDTH / 2;
+    state.playerVelocity = 0;
+    movementKeys.left = false;
+    movementKeys.right = false;
     state.gatePulse = 0;
     state.screenShake = 0;
     state.gameOver = false;
@@ -327,6 +338,19 @@
   function update(dt) {
     state.gatePulse = Math.max(0, state.gatePulse - dt * 3.8);
     state.screenShake = Math.max(0, state.screenShake - dt * 28);
+
+    const moveDirection = state.running && !state.paused && !state.gameOver
+      ? Number(movementKeys.right) - Number(movementKeys.left)
+      : 0;
+    const targetVelocity = moveDirection * PLAYER_MAX_SPEED;
+    state.playerVelocity += (targetVelocity - state.playerVelocity) * (1 - Math.exp(-12 * dt));
+    state.playerX = Math.max(
+      PLAYER_MIN_X,
+      Math.min(PLAYER_MAX_X, state.playerX + state.playerVelocity * dt)
+    );
+    if (state.playerX === PLAYER_MIN_X || state.playerX === PLAYER_MAX_X) {
+      state.playerVelocity = 0;
+    }
 
     state.particles = state.particles.filter((p) => {
       p.x += p.vx * dt;
@@ -477,6 +501,30 @@
     ctx.restore();
   }
 
+  function drawPlayer() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(PLAYER_MIN_X, PLAYER_Y);
+    ctx.lineTo(PLAYER_MAX_X, PLAYER_Y);
+    ctx.stroke();
+
+    ctx.shadowColor = "#34d399";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#34d399";
+    ctx.beginPath();
+    ctx.arc(state.playerX, PLAYER_Y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ecfdf5";
+    ctx.beginPath();
+    ctx.arc(state.playerX, PLAYER_Y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawEffects() {
     state.particles.forEach((p) => {
       ctx.save();
@@ -509,6 +557,7 @@
     drawBackground();
     drawConduit();
     drawOrb();
+    drawPlayer();
     drawEffects();
     ctx.restore();
   }
@@ -580,6 +629,18 @@
       closeInstructions();
       return;
     }
+    if (state.running && !state.paused && !state.gameOver && document.activeElement.tagName !== "INPUT") {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        movementKeys.left = true;
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        movementKeys.right = true;
+        return;
+      }
+    }
     if (e.code === "Space" || e.code === "Enter") {
       if (state.running && !state.paused && !state.gameOver) {
         e.preventDefault();
@@ -588,6 +649,19 @@
     } else if (e.key === "p" || e.key === "P") {
       togglePause();
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+      movementKeys.left = false;
+    } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+      movementKeys.right = false;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    movementKeys.left = false;
+    movementKeys.right = false;
   });
 
   updateHud();
