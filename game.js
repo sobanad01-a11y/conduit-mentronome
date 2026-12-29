@@ -135,8 +135,8 @@
     state.popups.push({
       text,
       color,
-      x: canvas.width / 2,
-      y: canvas.height / 2 - 48,
+      x: LOGICAL_WIDTH / 2,
+      y: LOGICAL_HEIGHT / 2 - 48,
       life: 1,
     });
   }
@@ -255,7 +255,7 @@
     state.screenShake = 7;
     playMiss();
     spawnPopup(reason, "#fb7185");
-    spawnParticles(canvas.width / 2, canvas.height / 2, "#fb7185", 12);
+    spawnParticles(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, "#fb7185", 12);
 
     if (state.mode === "arcade") {
       state.lives = Math.max(0, state.lives - 1);
@@ -289,7 +289,7 @@
       state.score += bonus;
       playHit("PERFECT");
       spawnPopup(`PERFECT +${bonus}`, "#22d3ee");
-      spawnParticles(canvas.width / 2, canvas.height / 2, "#22d3ee", 22);
+      spawnParticles(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, "#22d3ee", 22);
     } else if (dist <= greatWindow) {
       state.hits += 1;
       state.attempts += 1;
@@ -298,7 +298,7 @@
       state.score += bonus;
       playHit("GREAT");
       spawnPopup(`GREAT +${bonus}`, "#34d399");
-      spawnParticles(canvas.width / 2, canvas.height / 2, "#34d399", 14);
+      spawnParticles(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, "#34d399", 14);
     } else if (dist <= goodWindow) {
       state.hits += 1;
       state.attempts += 1;
@@ -306,7 +306,7 @@
       state.score += 30;
       playHit("GOOD");
       spawnPopup("GOOD +30", "#fbbf24");
-      spawnParticles(canvas.width / 2, canvas.height / 2, "#fbbf24", 10);
+      spawnParticles(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, "#fbbf24", 10);
     } else {
       registerMiss(state.beatPhase < 0.5 ? "EARLY" : "LATE");
       return;
@@ -362,14 +362,14 @@
 
   function getOrbX() {
     const pad = 80;
-    const width = canvas.width - pad * 2;
+    const width = LOGICAL_WIDTH - pad * 2;
     const dir = state.beatIndex % 2 === 0 ? state.beatPhase : 1 - state.beatPhase;
     return pad + dir * width;
   }
 
   function drawBackground() {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_WIDTH;
+    const h = LOGICAL_HEIGHT;
     ctx.fillStyle = "#060a14";
     ctx.fillRect(0, 0, w, h);
 
@@ -391,8 +391,8 @@
   }
 
   function drawConduit() {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_WIDTH;
+    const h = LOGICAL_HEIGHT;
     const cy = h / 2;
     const pad = 80;
 
@@ -452,11 +452,11 @@
 
   function drawOrb() {
     const x = getOrbX();
-    const y = canvas.height / 2;
+    const y = LOGICAL_HEIGHT / 2;
     const isAccent = state.beatIndex % 4 === 0;
     const color = isAccent ? "#22d3ee" : "#818cf8";
 
-    const w = canvas.width;
+    const w = LOGICAL_WIDTH;
     ctx.fillStyle = "rgba(148, 163, 184, 0.15)";
     ctx.fillRect(w / 2 - 90, y + 95, 180, 4);
     ctx.fillStyle = color;
