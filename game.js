@@ -56,10 +56,10 @@
   const PENDULUM_LENGTH = 78;
   const PENDULUM_SWING_ANGLE = 0.58;
   const platforms = [
-    { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, beatsPerCycleX: 4, beatsPerCycleY: 1, phase: 0, color: "#34d399" },
-    { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, beatsPerCycleX: 1, beatsPerCycleY: 2, phase: 1.2, color: "#22d3ee" },
-    { baseX: 690, baseY: 168, width: 132, rangeX: 55, rangeY: 5, beatsPerCycleX: 4, beatsPerCycleY: 2, phase: 2.4, color: "#818cf8" },
-    { baseX: 450, baseY: 126, width: 152, rangeX: 85, rangeY: 0, beatsPerCycleX: 8, beatsPerCycleY: 1, phase: 4, color: "#fbbf24" },
+    { baseX: 210, baseY: 252, width: 138, rangeX: 55, rangeY: 0, beatsPerCycleX: 4, beatsPerCycleY: 1, phaseBeatsX: 0, phaseBeatsY: 0, color: "#34d399" },
+    { baseX: 450, baseY: 210, width: 146, rangeX: 0, rangeY: 8, beatsPerCycleX: 1, beatsPerCycleY: 2, phaseBeatsX: 0, phaseBeatsY: 0, color: "#22d3ee" },
+    { baseX: 690, baseY: 168, width: 132, rangeX: 55, rangeY: 5, beatsPerCycleX: 4, beatsPerCycleY: 2, phaseBeatsX: 1, phaseBeatsY: 1, color: "#818cf8" },
+    { baseX: 450, baseY: 126, width: 152, rangeX: 85, rangeY: 0, beatsPerCycleX: 8, beatsPerCycleY: 1, phaseBeatsX: 0, phaseBeatsY: 0, color: "#fbbf24" },
   ].map((platform, index) => ({
     ...platform,
     id: index,
@@ -387,10 +387,10 @@
       platforms.forEach((platform) => {
         platform.previousX = platform.x;
         platform.previousY = platform.y;
-        const xPhase = Math.PI * 2 * beatPosition / platform.beatsPerCycleX + platform.phase;
-        const yPhase = Math.PI * 2 * beatPosition / platform.beatsPerCycleY + platform.phase;
-        platform.x = platform.baseX + Math.sin(xPhase) * platform.rangeX;
-        platform.y = platform.baseY + Math.sin(yPhase) * platform.rangeY;
+        const xMotion = getBeatMotion(beatPosition, platform.beatsPerCycleX, platform.phaseBeatsX);
+        const yMotion = getBeatMotion(beatPosition, platform.beatsPerCycleY, platform.phaseBeatsY);
+        platform.x = platform.baseX + xMotion * platform.rangeX;
+        platform.y = platform.baseY + yMotion * platform.rangeY;
         platform.deltaX = platform.x - platform.previousX;
         platform.deltaY = platform.y - platform.previousY;
       });
@@ -492,6 +492,16 @@
 
   function getMetronomeBeat() {
     return state.beatIndex + state.beatPhase;
+  }
+
+  function getBeatMotion(beatPosition, beatsPerCycle, phaseBeats) {
+    const cycleBeat = (beatPosition + phaseBeats) % beatsPerCycle;
+    const step = Math.floor(cycleBeat);
+    const progress = cycleBeat - step;
+    const easedProgress = progress * progress * (3 - 2 * progress);
+    const from = Math.cos((Math.PI * 2 * step) / beatsPerCycle);
+    const to = Math.cos((Math.PI * 2 * (step + 1)) / beatsPerCycle);
+    return from + (to - from) * easedProgress;
   }
 
   function drawBackground() {
