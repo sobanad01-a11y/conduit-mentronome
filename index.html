@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
   <div class="app">
     <header class="header">
       <div class="brand">
@@ -14,10 +17,11 @@
         <h1>Conduit Metronome</h1>
       </div>
       <div class="header-actions">
+        <button id="headerInfoBtn" class="btn btn-ghost">Instructions</button>
         <button id="soundToggle" class="btn btn-ghost" aria-label="Toggle Sound">
           Sound: ON
         </button>
-        <button id="resetBtn" class="btn btn-ghost">Reset</button>
+        <button id="resetBtn" class="btn btn-ghost">Menu</button>
       </div>
     </header>
 
@@ -45,15 +49,58 @@
     </section>
 
     <main class="stage-wrap">
-      <canvas id="gameCanvas" width="900" height="360" aria-label="Conduit Metronome Canvas"></canvas>
+      <canvas id="gameCanvas" width="900" height="380" aria-label="Conduit Metronome Canvas"></canvas>
 
+      <!-- Main Title / Start Screen & Game Over / Pause Overlay -->
       <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <h2 id="overlayTitle">Sync the Conduit</h2>
-          <p id="overlayText">
-            Tap <strong>Space</strong> or <strong>Click</strong> when the glowing pulse crosses the center gate on the beat.
+        <div class="hero-card">
+          <span id="overlayBadge" class="badge">Rhythm Precision Game</span>
+          <h2 id="overlayTitle" class="hero-title">
+            CONDUIT<br /><span>METRONOME</span>
+          </h2>
+          <p id="overlayText" class="hero-subtitle">
+            Lock into the pulse. Hit the center gate right on the beat to keep the conduit energized.
           </p>
-          <button id="startBtn" class="btn btn-primary">Start Game</button>
+          <div class="hero-actions">
+            <button id="startBtn" class="btn btn-play">
+              <span class="play-icon" aria-hidden="true">&#9654;</span>
+              Play
+            </button>
+            <button id="instructionsBtn" class="btn btn-outline">
+              Instructions
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instructions Modal -->
+      <div id="instructionsModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2 id="instTitle">How to Play</h2>
+            <button id="closeInstructionsBtn" class="icon-close" aria-label="Close instructions">&times;</button>
+          </div>
+          <ul class="inst-list">
+            <li>
+              <span class="step-num">1</span>
+              <span>Watch the glowing orb sweep back and forth along the energy conduit on every beat.</span>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <span>Press <kbd>Space</kbd>, <kbd>Enter</kbd>, or <strong>Click / Tap</strong> the canvas right as the orb crosses the center ring.</span>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <span>Chain consecutive hits to build your <strong>Combo</strong> multiplier. In <strong>Arcade</strong> mode, the BPM increases every 8 hits.</span>
+            </li>
+          </ul>
+          <div class="zone-legend">
+            <div class="zone-item"><span class="swatch cyan"></span> Perfect</div>
+            <div class="zone-item"><span class="swatch emerald"></span> Great</div>
+            <div class="zone-item"><span class="swatch amber"></span> Good</div>
+            <div class="zone-item"><span class="swatch rose"></span> Miss</div>
+          </div>
+          <button id="gotItBtn" class="btn btn-play btn-sm">Got It</button>
         </div>
       </div>
     </main>

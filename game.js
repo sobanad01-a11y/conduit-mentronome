@@ -9,9 +9,16 @@
   const bestVal = document.getElementById("bestVal");
 
   const overlay = document.getElementById("overlay");
+  const overlayBadge = document.getElementById("overlayBadge");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayText = document.getElementById("overlayText");
   const startBtn = document.getElementById("startBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const headerInfoBtn = document.getElementById("headerInfoBtn");
+  const instructionsModal = document.getElementById("instructionsModal");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const gotItBtn = document.getElementById("gotItBtn");
+
   const pauseBtn = document.getElementById("pauseBtn");
   const resetBtn = document.getElementById("resetBtn");
   const soundToggle = document.getElementById("soundToggle");
@@ -39,7 +46,7 @@
     hits: 0,
     attempts: 0,
     beatIndex: 0,
-    beatPhase: 0, // 0..1 across a single beat; center gate is at 0.5
+    beatPhase: 0,
     lastFrameTime: 0,
     beatScored: false,
     gatePulse: 0,
@@ -135,15 +142,33 @@
     });
   }
 
-  function showOverlay(title, text, buttonText) {
-    overlayTitle.textContent = title;
-    overlayText.innerHTML = text;
-    startBtn.textContent = buttonText;
+  function showOverlay(badge, titleHtml, textHtml, buttonText) {
+    overlayBadge.textContent = badge;
+    overlayTitle.innerHTML = titleHtml;
+    overlayText.innerHTML = textHtml;
+    startBtn.innerHTML = `<span class="play-icon" aria-hidden="true">&#9654;</span> ${buttonText}`;
     overlay.classList.remove("hidden");
   }
 
   function hideOverlay() {
     overlay.classList.add("hidden");
+  }
+
+  function openInstructions() {
+    instructionsModal.classList.remove("hidden");
+    if (state.running && !state.paused && !state.gameOver) {
+      state.paused = true;
+      pauseBtn.textContent = "Resume";
+    }
+  }
+
+  function closeInstructions() {
+    instructionsModal.classList.add("hidden");
+    if (state.running && state.paused && overlay.classList.contains("hidden")) {
+      state.paused = false;
+      pauseBtn.textContent = "Pause";
+      state.lastFrameTime = performance.now();
+    }
   }
 
   function resetStats() {
@@ -172,6 +197,7 @@
     pauseBtn.disabled = false;
     pauseBtn.textContent = "Pause";
     hideOverlay();
+    instructionsModal.classList.add("hidden");
     state.lastFrameTime = performance.now();
     playTick(true);
   }
@@ -181,7 +207,12 @@
     state.paused = !state.paused;
     pauseBtn.textContent = state.paused ? "Resume" : "Pause";
     if (state.paused) {
-      showOverlay("Paused", "Press <strong>P</strong> or click Resume to jump back onto the beat.", "Resume");
+      showOverlay(
+        "Paused",
+        "TAKE A<br /><span>BREATH</span>",
+        "Press <strong>P</strong> or click Resume to jump back onto the beat.",
+        "Resume"
+      );
     } else {
       hideOverlay();
       state.lastFrameTime = performance.now();
@@ -198,7 +229,8 @@
     }
     updateHud();
     showOverlay(
-      "Conduit Overloaded",
+      "Run Complete",
+      "CONDUIT<br /><span>OVERLOADED</span>",
       `Final Score: <strong>${state.score.toLocaleString()}</strong> &bull; Best: <strong>${state.best.toLocaleString()}</strong>`,
       "Play Again"
     );
@@ -228,7 +260,6 @@
 
     if (state.beatScored) return;
 
-    // Distance from center gate (phase = 0.5)
     const dist = Math.abs(state.beatPhase - 0.5);
     const perfectWindow = 0.065;
     const greatWindow = 0.13;
@@ -273,7 +304,6 @@
       localStorage.setItem(STORAGE_KEY, String(state.best));
     }
 
-    // Gradually ramp tempo in Arcade mode
     if (state.mode === "arcade" && state.combo > 0 && state.combo % 8 === 0) {
       state.bpm = Math.min(180, state.bpm + 4);
     }
@@ -282,7 +312,6 @@
   }
 
   function update(dt) {
-    // Visual decay always updates smoothly
     state.gatePulse = Math.max(0, state.gatePulse - dt * 3.8);
     state.screenShake = Math.max(0, state.screenShake - dt * 28);
 
@@ -321,7 +350,6 @@
   function getOrbX() {
     const pad = 80;
     const width = canvas.width - pad * 2;
-    // Sweep left-to-right on even beats, right-to-left on odd beats like a metronome
     const dir = state.beatIndex % 2 === 0 ? state.beatPhase : 1 - state.beatPhase;
     return pad + dir * width;
   }
@@ -332,7 +360,6 @@
     ctx.fillStyle = "#060a14";
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle circuit grid
     ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
     ctx.lineWidth = 1;
     const step = 45;
@@ -356,7 +383,6 @@
     const cy = h / 2;
     const pad = 80;
 
-    // Outer rail glow
     ctx.save();
     ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
     ctx.lineWidth = 18;
@@ -366,7 +392,6 @@
     ctx.lineTo(w - pad, cy);
     ctx.stroke();
 
-    // Inner track
     ctx.strokeStyle = "#14223a";
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -374,7 +399,6 @@
     ctx.lineTo(w - pad, cy);
     ctx.stroke();
 
-    // End nodes
     [pad, w - pad].forEach((nx) => {
       ctx.fillStyle = "#0f172a";
       ctx.strokeStyle = "rgba(34, 211, 238, 0.7)";
@@ -385,7 +409,6 @@
       ctx.stroke();
     });
 
-    // Timing zones around center gate
     const trackLen = w - pad * 2;
     const drawZone = (halfPhase, color) => {
       ctx.fillStyle = color;
@@ -396,7 +419,6 @@
     drawZone(0.13, "rgba(52, 211, 153, 0.12)");
     drawZone(0.065, "rgba(34, 211, 238, 0.22)");
 
-    // Center resonance gate
     const gateR = 32 + state.gatePulse * 14;
     ctx.strokeStyle = state.gatePulse > 0.1 ? "#22d3ee" : "rgba(129, 140, 248, 0.85)";
     ctx.lineWidth = 4 + state.gatePulse * 2;
@@ -406,7 +428,6 @@
     ctx.arc(w / 2, cy, gateR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Vertical gate markers
     ctx.beginPath();
     ctx.moveTo(w / 2, cy - 58);
     ctx.lineTo(w / 2, cy - 38);
@@ -422,14 +443,12 @@
     const isAccent = state.beatIndex % 4 === 0;
     const color = isAccent ? "#22d3ee" : "#818cf8";
 
-    // Beat progress bar under conduit
     const w = canvas.width;
     ctx.fillStyle = "rgba(148, 163, 184, 0.15)";
     ctx.fillRect(w / 2 - 90, y + 95, 180, 4);
     ctx.fillStyle = color;
     ctx.fillRect(w / 2 - 90, y + 95, 180 * state.beatPhase, 4);
 
-    // Glowing metronome pulse orb
     ctx.save();
     ctx.shadowColor = color;
     ctx.shadowBlur = 24;
@@ -489,7 +508,6 @@
     requestAnimationFrame(loop);
   }
 
-  // Event listeners
   startBtn.addEventListener("click", () => {
     if (state.paused) {
       togglePause();
@@ -498,6 +516,11 @@
     }
   });
 
+  instructionsBtn.addEventListener("click", openInstructions);
+  headerInfoBtn.addEventListener("click", openInstructions);
+  closeInstructionsBtn.addEventListener("click", closeInstructions);
+  gotItBtn.addEventListener("click", closeInstructions);
+
   pauseBtn.addEventListener("click", togglePause);
 
   resetBtn.addEventListener("click", () => {
@@ -505,11 +528,13 @@
     state.paused = false;
     pauseBtn.disabled = true;
     pauseBtn.textContent = "Pause";
+    instructionsModal.classList.add("hidden");
     resetStats();
     showOverlay(
-      "Sync the Conduit",
-      "Tap <strong>Space</strong> or <strong>Click</strong> when the glowing pulse crosses the center gate on the beat.",
-      "Start Game"
+      "Rhythm Precision Game",
+      "CONDUIT<br /><span>METRONOME</span>",
+      "Lock into the pulse. Hit the center gate right on the beat to keep the conduit energized.",
+      "Play"
     );
   });
 
@@ -538,6 +563,10 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !instructionsModal.classList.contains("hidden")) {
+      closeInstructions();
+      return;
+    }
     if (e.code === "Space" || e.code === "Enter") {
       if (state.running && !state.paused && !state.gameOver) {
         e.preventDefault();
@@ -548,7 +577,6 @@
     }
   });
 
-  // Initial render
   updateHud();
   requestAnimationFrame(loop);
 })();
